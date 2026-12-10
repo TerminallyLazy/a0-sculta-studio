@@ -1,0 +1,5 @@
+default_units: mm
+render_size: 512
+eval_timeout_s: 30
+auto_open: true
+workspace_quota_mb: 512

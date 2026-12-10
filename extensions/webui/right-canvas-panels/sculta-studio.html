@@ -1,0 +1,3 @@
+<div x-data class="right-canvas-surface-panel sculta-canvas-surface" data-surface-id="sculta" :class="{'is-active':$store.rightCanvas?.isSurfaceVisible('sculta'),'is-mounted':$store.rightCanvas?.isSurfaceRendered('sculta')}" :aria-hidden="(!$store.rightCanvas?.isSurfaceVisible('sculta')).toString()">
+  <x-component path="/plugins/sculta_studio/webui/panel.html"></x-component>
+</div>

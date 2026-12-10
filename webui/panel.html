@@ -1,0 +1,85 @@
+<html><head>
+  <script type="module" src="/plugins/sculta_studio/webui/studio-store.js"></script>
+  <link rel="stylesheet" href="/plugins/sculta_studio/webui/studio.css">
+</head><body>
+<div x-data class="sculta-host" style="width:100%;height:100%;min-width:0;flex:1">
+<template x-if="$store.scultaStudio">
+<section class="sculta surface-workspace" x-init="$store.scultaStudio.mount($el)" x-destroy="$store.scultaStudio.cleanup($el)">
+  <header class="sculta-header">
+    <h2 class="sculta-brand"><img class="sculta-logo" src="/plugins/sculta_studio/webui/thumbnail.webp" width="32" height="32" alt="" aria-hidden="true">Sculta Studio</h2>
+    <button type="button" @click="$store.scultaStudio.refresh()" title="Refresh documents" aria-label="Refresh documents"><x-icon name="refresh"></x-icon></button>
+  </header>
+  <div class="sculta-toolbar" x-overflow>
+    <select aria-label="Document" x-model="$store.scultaStudio.selectedId" @change="$store.scultaStudio.open($event.target.value)">
+      <option value="" disabled>Choose a model</option>
+      <template x-for="doc in $store.scultaStudio.documents" :key="doc.id"><option :value="doc.id" x-text="doc.title"></option></template>
+    </select>
+    <div class="dropdown" x-data="{open:false}" @click.outside="open=false">
+      <button type="button" @click="open=!open" :aria-expanded="open"><x-icon name="add"></x-icon><span>New</span></button>
+      <div class="sculta-menu" x-show="open" style="display:none">
+        <template x-for="(recipe,key) in $store.scultaStudio.recipes" :key="key"><button type="button" @click="$store.scultaStudio.recipe=key;$store.scultaStudio.create();open=false" x-text="recipe.title"></button></template>
+      </div>
+    </div>
+    <button type="button" @click="$refs.upload.click()"><x-icon name="upload_file"></x-icon><span>Import</span></button>
+    <input x-ref="upload" type="file" accept=".sculta,.glb,.obj,.stl" hidden @change="$store.scultaStudio.importFile($event)">
+    <button type="button" :disabled="!$store.scultaStudio.doc" @click="$store.scultaStudio.edit()"><x-icon name="code"></x-icon><span>Edit source</span></button>
+    <button type="button" class="sculta-primary" :disabled="!$store.scultaStudio.doc||$store.scultaStudio.busy" @click="$store.scultaStudio.run()"><x-icon name="play_arrow"></x-icon><span>Evaluate</span></button>
+    <button type="button" x-show="$store.scultaStudio.busy" @click="$store.scultaStudio.cancel()"><x-icon name="stop"></x-icon><span>Cancel</span></button>
+  </div>
+  <div class="sculta-status" aria-live="polite">
+    <span x-text="$store.scultaStudio.busy ? ($store.scultaStudio.job?.state==='queued'?'Queued':'Building model…') : ($store.scultaStudio.doc ? 'Revision '+$store.scultaStudio.doc.revision+' · '+$store.scultaStudio.doc.unit : 'Start with a shape or import a model')"></span>
+    <span class="sculta-dirty" x-show="$store.scultaStudio.doc?.dirty">Source has unevaluated changes</span>
+  </div>
+  <nav class="sculta-tabs" aria-label="Studio views">
+    <template x-for="tab in ['model','render','blueprint','source','inspect','history','exports']" :key="tab"><button type="button" :class="{'active':$store.scultaStudio.tab===tab}" :aria-pressed="$store.scultaStudio.tab===tab" @click="$store.scultaStudio.tab=tab" x-text="tab"></button></template>
+  </nav>
+  <div class="sculta-content">
+    <div class="sculta-model" x-show="$store.scultaStudio.tab==='model'">
+      <div data-sculta-viewport class="sculta-viewport" aria-label="Interactive 3D model"></div>
+      <div class="sculta-empty" x-show="!$store.scultaStudio.hasModel()"><img class="sculta-empty-logo" src="/plugins/sculta_studio/webui/thumbnail.webp" width="64" height="64" alt="" aria-hidden="true"><h2>Preview your model</h2><p>Create a model, edit its source, then evaluate.</p><button type="button" :disabled="$store.scultaStudio.busy" @click="$store.scultaStudio.doc ? $store.scultaStudio.run() : $store.scultaStudio.create()" x-text="$store.scultaStudio.doc ? 'Generate preview' : 'Create a flange'"></button></div>
+      <div class="sculta-view-controls">
+        <select aria-label="View" x-model="$store.scultaStudio.view" @change="$store.scultaStudio.fit()"><template x-for="v in ['quad','iso','front','back','left','right','top']"><option :value="v" x-text="v"></option></template></select>
+        <button type="button" @click="$store.scultaStudio.fit()" title="Fit model" aria-label="Fit model"><x-icon name="fit_screen"></x-icon></button>
+        <button type="button" @click="$store.scultaStudio.toggleWire()" :aria-pressed="$store.scultaStudio.wire">Wireframe</button>
+        <button type="button" @click="$store.scultaStudio.showAll()">Show all</button>
+      </div>
+      <div class="sculta-parts" x-show="$store.scultaStudio.parts().length">
+        <template x-for="[name,part] in $store.scultaStudio.parts()" :key="name"><button type="button" :class="{'active':$store.scultaStudio.selectedPart===name}" @click="$store.scultaStudio.select(name)"><span class="sculta-dot" :class="{'invalid':!part.watertight}"></span><span x-text="name"></span></button></template>
+      </div>
+      <div class="sculta-part-actions" x-show="$store.scultaStudio.selectedPart"><span x-text="$store.scultaStudio.selectedPart"></span><button @click="$store.scultaStudio.isolate()">Isolate</button><button @click="$store.scultaStudio.hide()">Hide</button><button @click="$store.scultaStudio.inspect()">Inspect</button></div>
+    </div>
+    <div class="sculta-page sculta-image-page" x-show="$store.scultaStudio.tab==='render'">
+      <div class="sculta-row"><select aria-label="Render view" x-model="$store.scultaStudio.view"><template x-for="v in ['quad','iso','front','back','left','right','top']"><option :value="v" x-text="v"></option></template></select><select aria-label="Render resolution" x-model="$store.scultaStudio.size"><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select><button :disabled="$store.scultaStudio.busy||!$store.scultaStudio.doc" @click="$store.scultaStudio.run('render')">Render</button></div>
+      <template x-if="$store.scultaStudio.png"><img :src="$store.scultaStudio.png" alt="Sculta engine studio render"></template>
+      <p x-show="!$store.scultaStudio.png">Evaluate or render the saved source to create a preview.</p>
+    </div>
+    <div class="sculta-page sculta-image-page" x-show="$store.scultaStudio.tab==='blueprint'">
+      <button :disabled="$store.scultaStudio.busy||!$store.scultaStudio.doc" @click="$store.scultaStudio.run('draw')">Generate blueprint</button>
+      <template x-if="$store.scultaStudio.svg"><img :src="$store.scultaStudio.svg" alt="Dimensioned technical blueprint"></template>
+    </div>
+    <div class="sculta-page" x-show="$store.scultaStudio.tab==='source'">
+      <div class="sculta-row"><button :disabled="!$store.scultaStudio.doc" @click="$store.scultaStudio.edit()">Open in Editor</button><button :disabled="!$store.scultaStudio.doc" @click="$store.scultaStudio.downloadSource()">Download source</button></div>
+      <p class="sculta-muted">Edit and save in the shared Editor, then return here to evaluate. Unsaved changes are never overwritten.</p>
+      <pre class="sculta-source" x-text="$store.scultaStudio.doc?.source||'Create or choose a document to begin.'"></pre>
+      <template x-for="asset in $store.scultaStudio.doc?.assets||[]" :key="asset.name"><div class="sculta-asset"><x-icon name="attachment"></x-icon><code x-text="asset.name"></code></div></template>
+    </div>
+    <div class="sculta-page" x-show="$store.scultaStudio.tab==='inspect'">
+      <div class="sculta-row"><select aria-label="Part to inspect" x-model="$store.scultaStudio.selectedPart"><option value="">Full assembly</option><template x-for="[name,part] in $store.scultaStudio.parts()"><option :value="name" x-text="name"></option></template></select><button :disabled="$store.scultaStudio.busy||!$store.scultaStudio.doc" @click="$store.scultaStudio.inspect()">Inspect geometry</button></div>
+      <template x-if="$store.scultaStudio.metrics()"><div class="sculta-metrics"><div><span>Dimensions</span><strong x-text="$store.scultaStudio.metrics().size.map(n=>n.toFixed(2)).join(' × ')+' '+$store.scultaStudio.doc.unit"></strong></div><div><span>Volume</span><strong x-text="$store.scultaStudio.metrics().volume.toFixed(3)+' '+$store.scultaStudio.doc.unit+'³'"></strong></div><div><span>Topology</span><strong x-text="($store.scultaStudio.metrics().watertight?'Watertight':'Open')+' · genus '+$store.scultaStudio.metrics().genus"></strong></div></div></template>
+      <h3>Diagnostics and contacts</h3><pre x-text="$store.scultaStudio.features?.lint?.text||$store.scultaStudio.doc?.result?.lint?.text||'Evaluate a model to inspect its geometry.'"></pre>
+      <template x-if="$store.scultaStudio.features"><details open><summary>Geometric features</summary><pre x-text="$store.scultaStudio.pretty($store.scultaStudio.features.features)"></pre></details></template>
+    </div>
+    <div class="sculta-page" x-show="$store.scultaStudio.tab==='history'">
+      <div class="sculta-row"><input aria-label="Checkpoint name" placeholder="Checkpoint name" x-model="$store.scultaStudio.checkpointLabel"><button :disabled="!$store.scultaStudio.doc?.revision" @click="$store.scultaStudio.history('checkpoint')">Save checkpoint</button></div>
+      <template x-for="revision in [...($store.scultaStudio.doc?.history||[])].reverse()" :key="revision.revision"><div class="sculta-history-row"><div><strong x-text="'Revision '+revision.revision"></strong><span x-text="revision.label||revision.operation"></span><small x-text="new Date(revision.created_at*1000).toLocaleString()"></small></div><button :disabled="$store.scultaStudio.busy" @click="$store.scultaStudio.history('restore',revision.revision)">Restore</button></div></template>
+    </div>
+    <div class="sculta-page" x-show="$store.scultaStudio.tab==='exports'">
+      <div class="sculta-row"><select aria-label="Export format" x-model="$store.scultaStudio.exportFormat"><template x-for="f in ['glb','step','3mf','stl','obj','svg','png']"><option :value="f" x-text="f.toUpperCase()"></option></template></select><label><input type="checkbox" x-model="$store.scultaStudio.exportPart" :disabled="!$store.scultaStudio.selectedPart">Selected part</label><button :disabled="$store.scultaStudio.busy||!$store.scultaStudio.doc" @click="$store.scultaStudio.export()">Create export</button></div>
+      <p class="sculta-muted">GLB uses metres. STEP and 3MF record model units. Use the displayed model unit when importing STL or OBJ.</p>
+      <template x-for="artifact in $store.scultaStudio.doc?.result?.artifacts||[]" :key="artifact.id"><div class="sculta-export-row"><div><strong x-text="artifact.format.toUpperCase()"></strong><span x-text="artifact.part||'Full assembly'"></span><small x-text="(artifact.bytes/1024).toFixed(1)+' KB'"></small></div><button @click="$store.scultaStudio.download(artifact)"><x-icon name="download"></x-icon>Download</button></div></template>
+    </div>
+  </div>
+  <footer class="sculta-footer"><span x-text="$store.scultaStudio.doc?.result?.engine ? 'Sculta '+$store.scultaStudio.doc.result.engine.version : 'Sculta · ready on first use'"></span><span>Strict geometry checks</span></footer>
+</section>
+</template></div>
+</body></html>

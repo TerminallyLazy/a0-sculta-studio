@@ -1,0 +1,8 @@
+<html><head><title>Sculta Studio settings</title></head><body><div x-data>
+  <label>Default model units <select x-model="config.default_units"><option>mm</option><option>cm</option><option>m</option><option>in</option><option>um</option><option>ft</option></select></label>
+  <label>Render size <input type="number" min="128" max="2048" x-model.number="config.render_size"></label>
+  <label>Evaluation deadline (seconds) <input type="number" min="1" max="120" x-model.number="config.eval_timeout_s"></label>
+  <label>Document quota (MB) <input type="number" min="32" max="4096" x-model.number="config.workspace_quota_mb"></label>
+  <label><input type="checkbox" x-model="config.auto_open"> Open Studio for new results in the active chat</label>
+  <p>Sculta installs automatically in its own sandbox on first use. Disabling stops the worker; uninstall retains your model documents and exports.</p>
+</div></body></html>
